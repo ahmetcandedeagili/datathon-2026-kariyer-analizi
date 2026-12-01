@@ -1,0 +1,19 @@
+rule,condition,action,matching_rows,rows_pct,split
+missing_any,En az bir kaynak hücresi boş.,Alan bazında doldur.,4294,42.94,training
+duplicate_profile,Kimlik ve hedef hariç aynı profilin ilkinden sonraki kopyası.,Kaynak kaydını incele.,0,0.0,training
+zero_stints_missing_months,Staj sayısı sıfır ve süre eksik.,"Süreyi sıfır yap, bildirilmedi göstergesini koru.",1361,13.61,training
+positive_stints_missing_months,Staj sayısı pozitif ve süre eksik.,Staj yapan eğitim öğrencilerinin süre medyanını kullan.,296,2.96,training
+zero_stints_positive_months,Staj sayısı sıfır ve kayıtlı süre pozitif.,"Kaynak süreyi koru, çelişki göstergesi ekle.",1429,14.29,training
+positive_stints_zero_months,Staj sayısı pozitif ve kayıtlı süre sıfır.,Bir aydan kısa staj mümkün; kaydı koru.,127,1.27,training
+github_both_missing,Ortalama yıldız ve açık kaynak katkısı birlikte eksik.,İki alanı eğitim medyanlarıyla doldur.,910,9.1,training
+github_one_missing,İki GitHub alanından yalnızca biri eksik.,Ortak eksiklik örüntüsünü kontrol et.,0,0.0,training
+zero_repos_positive_stars,Repo sayısı sıfır ve ortalama yıldız pozitif.,Kaynak doğrulaması gerektiren ölçümleri koru.,53,0.53,training
+missing_any,En az bir kaynak hücresi boş.,Alan bazında doldur.,4219,42.19,test
+duplicate_profile,Kimlik ve hedef hariç aynı profilin ilkinden sonraki kopyası.,Kaynak kaydını incele.,0,0.0,test
+zero_stints_missing_months,Staj sayısı sıfır ve süre eksik.,"Süreyi sıfır yap, bildirilmedi göstergesini koru.",1319,13.19,test
+positive_stints_missing_months,Staj sayısı pozitif ve süre eksik.,Staj yapan eğitim öğrencilerinin süre medyanını kullan.,267,2.67,test
+zero_stints_positive_months,Staj sayısı sıfır ve kayıtlı süre pozitif.,"Kaynak süreyi koru, çelişki göstergesi ekle.",1412,14.12,test
+positive_stints_zero_months,Staj sayısı pozitif ve kayıtlı süre sıfır.,Bir aydan kısa staj mümkün; kaydı koru.,131,1.31,test
+github_both_missing,Ortalama yıldız ve açık kaynak katkısı birlikte eksik.,İki alanı eğitim medyanlarıyla doldur.,895,8.95,test
+github_one_missing,İki GitHub alanından yalnızca biri eksik.,Ortak eksiklik örüntüsünü kontrol et.,0,0.0,test
+zero_repos_positive_stars,Repo sayısı sıfır ve ortalama yıldız pozitif.,Kaynak doğrulaması gerektiren ölçümleri koru.,57,0.5700000000000001,test

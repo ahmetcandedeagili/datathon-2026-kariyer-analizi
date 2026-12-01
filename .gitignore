@@ -2,3 +2,5 @@ data/
 *.csv
 .ipynb_checkpoints/
 __pycache__/
+# Yalnız inceleme raporundaki anonim toplu tablolar sürümlenir.
+!rapor/sonuclar/*.csv
