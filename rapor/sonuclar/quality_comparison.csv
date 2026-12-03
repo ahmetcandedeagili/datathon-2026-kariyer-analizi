@@ -1,3 +1,0 @@
-split,rows,rows_after,predictors_before,predictors_after,duplicate_profiles_before,duplicate_profiles_after,csv_bytes_before,csv_bytes_after,missing_before,missing_after,flagged_conflicts,rows_with_missing_before,structural_zero,numeric_imputed,iqr_flagged_cells_before,iqr_flagged_cells_after
-training,10000,10000,45,54,0,0,5693595,6364595,6242,0,1429,4294,1361,4881,1217,1217
-test,10000,10000,45,54,0,0,5625749,6296644,6141,0,1412,4219,1319,4822,1261,1261

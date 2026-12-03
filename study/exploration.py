@@ -2,11 +2,11 @@
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
-from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.metrics import pairwise_distances
 from sklearn.metrics.pairwise import cosine_similarity
 from sklearn.preprocessing import StandardScaler
 from .data import ID, TARGET, TEXT, OUTPUT
+from .mentor import mentor_word_vectorizer
 
 
 # İki kümenin farklı satır sayılarıyla da karşılaştırılabilmesi için yüzdeler kullanılır.
@@ -86,7 +86,7 @@ def profile_evidence(train, scaled, euclidean, manhattan):
     # Sözcüklerin ve ikili sözcük gruplarının ağırlığı, eğitimdeki tüm metinlerden öğrenilir.
     # Bu sözlük yalnızca betimsel analiz içindir. Model kendi sözlüğünü her eğitim katında kurar.
     texts = train.set_index(ID)[TEXT].fillna("")
-    vectorizer = TfidfVectorizer(ngram_range=(1, 2))
+    vectorizer = mentor_word_vectorizer()
     vectorizer.fit(texts)
     vectors = vectorizer.transform(texts.loc[scaled.index])
     cosine = pd.DataFrame(cosine_similarity(vectors), index=scaled.index, columns=scaled.index)

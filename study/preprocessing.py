@@ -3,7 +3,11 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from sklearn.impute import SimpleImputer
+from sklearn.linear_model import Ridge
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
 from .data import CATEGORIES, ID, OUTPUT, TARGET, TEXT
+from .mentor import SENTIMENT_COLUMNS, sentiment_features
 
 
 # Bu işlev biçim ve değer temizliği yapar. Z-puanına dönüştürme model hattındadır.
@@ -38,25 +42,111 @@ def prepare_normalized(normalized):
     out["internship_conflict"] = (count.eq(0) & months.gt(0)).astype(int)
     out["internship_duration_unreported"] = months.isna().astype(int)
     out.loc[count.eq(0) & months.isna(), "internship_duration_months"] = 0
+    # Repo yoksa yalnız eksik yıldız ortalamasını sıfır yap. Kayıtlı değer korunur.
+    repos = out["github_repo_count"]
+    stars = "github_avg_stars"
+    out.loc[repos.eq(0) & out[stars].isna(), stars] = 0
+    # Ortalama ile toplam farklı birimlerdir. Eksik toplamı transform aşamasında tamamlarız.
+    out["github_total_stars_estimate"] = repos * out[stars]
     # Sabit belirteç, eksik kategori veya metinle de işlem yapılabilmesini sağlar.
     for col in CATEGORIES + [TEXT]:
         out[col] = out[col].fillna("(unknown)")
-    return out
+    # Aynı genel kodlama düzeyinde, hedef role özgü sınavdaki farkı ayrı ölç.
+    # Eşleştirme veri sözlüğüne dayanır. Karşılığı olmayan rollerde gösterge sıfırdır.
+    for role, skill in ROLE_SKILLS.items():
+        gap = out[skill] - out["coding_score"]
+        out[role_column(role)] = gap.where(out["target_role"].eq(role), 0.0)
+    return out.join(sentiment_features(out[TEXT]))
 
 
-# Sayısal alanların medyanını öğrenir, eksiklik görülen alanlara gösterge ekleriz.
+ROLE_SKILLS = {
+    "Backend Developer": "backend_score",
+    "Frontend Developer": "frontend_score",
+    "Data Scientist": "machine_learning_score",
+    "AI Engineer": "machine_learning_score",
+    "Cloud Engineer": "cloud_score",
+    "DevOps Engineer": "devops_score",
+    "Data Analyst": "sql_score",
+    "Product Analyst": "sql_score",
+}
+
+
+def role_column(role):
+    return "role_gap_" + role.lower().replace(" ", "_")
+
+
+STARS = "github_avg_stars"
+REPOS = "github_repo_count"
+MONTHS = "internship_duration_months"
+COUNT = "internship_count"
+TOTAL = "github_total_stars_estimate"
+OPEN = "open_source_contribution_count"
+SCORE_INPUTS = {
+    "hr_interview_score": ["communication_score", "teamwork_score", "presentation_score"],
+    "linkedin_profile_score": ["cv_quality_score", "communication_score", "certification_count"],
+}
+
+
+def repo_group(count):
+    # Sınırlar sabittir; test verisine bakarak belirlenmez.
+    return pd.cut(count, [-1, 0, 3, 9, float("inf")], labels=["0", "1–3", "4–9", "10+"])
+
+
 class ProfileImputer(SimpleImputer):
+    """Önce temel sayısal matrisi oluşturur, alan kurallarını yalnız eksik hücrelere uygular."""
     def fit(self, X, y=None):
         super().fit(X, y)
-        # Staj süresini, staj sayısı pozitif ve süresi bilinen öğrencilerin medyanıyla doldururuz.
-        months = "internship_duration_months"
-        observed = X.loc[X["internship_count"].gt(0), months].dropna()
-        if not observed.empty:
-            self.statistics_[X.columns.get_loc(months)] = observed.median()
+        self.rates_ = {}
+        for field, count in [(STARS, REPOS), (MONTHS, COUNT)]:
+            if field not in X:
+                continue
+            known = X[field].notna() & X[count].gt(0)
+            n = X.loc[known, count]
+            if n.empty:
+                raise ValueError(f"{field} için pozitif adetli eğitim örneği bulunamadı.")
+            # Yıldız alanı ortalama, staj süresi ise toplam olarak kaydedilmiştir.
+            values = X.loc[known, field]
+            total = (values * n).sum() if field == STARS else values.sum()
+            self.rates_[field] = total / n.sum()
+        if OPEN in X:
+            self.group_means_ = X[OPEN].groupby(repo_group(X[REPOS]), observed=True).mean()
+            self.open_mean_ = X[OPEN].mean()
+            if pd.isna(self.open_mean_):
+                raise ValueError("Katkı sayısını öğrenmek için gözlenmiş eğitim değeri gerekli.")
+        self.models_ = {}
+        for field, cols in SCORE_INPUTS.items():
+            if field in X:
+                known = X[field].notna()
+                if not known.any():
+                    raise ValueError(f"{field} için bilinen eğitim puanı yok.")
+                model = make_pipeline(SimpleImputer(strategy="mean", keep_empty_features=True),
+                                      StandardScaler(), Ridge(alpha=1.0))
+                self.models_[field] = model.fit(X.loc[known, cols], X.loc[known, field])
         return self
 
+    def transform(self, X):
+        # Ana doldurucu eksiklik göstergelerini özgün maske üzerinden üretir.
+        result = super().transform(X)
+        for field, rate in self.rates_.items():
+            count = REPOS if field == STARS else COUNT
+            missing = X[field].isna().to_numpy()
+            counts = result[missing, X.columns.get_loc(count)]
+            estimate = np.where(counts > 0, rate, 0) if field == STARS else counts * rate
+            result[missing, X.columns.get_loc(field)] = estimate
+        if TOTAL in X:
+            result[:, X.columns.get_loc(TOTAL)] = result[:, X.columns.get_loc(REPOS)] * result[:, X.columns.get_loc(STARS)]
+        if OPEN in X:
+            missing = X[OPEN].isna()
+            estimates = repo_group(X.loc[missing, REPOS]).map(self.group_means_).astype(float)
+            result[missing, X.columns.get_loc(OPEN)] = np.rint(estimates.fillna(self.open_mean_))
+        for field, model in self.models_.items():
+            missing = X[field].isna()
+            if missing.any():
+                estimates = model.predict(X.loc[missing, SCORE_INPUTS[field]])
+                result[missing, X.columns.get_loc(field)] = estimates.clip(0, 100)
+        return result
 
-# Aynı yapı hem veri dışa aktarımında hem doğrulama bölümlerinde yeniden kurulabilir.
+
 def numeric_imputer():
     return ProfileImputer(strategy="median", add_indicator=True, keep_empty_features=True)
 
@@ -75,9 +165,10 @@ def field_quality(raw, normalized, prepared, exported, fill_values):
         rows.append({
             "field": field, "missing_before": before, "missing_before_pct": 100 * before / len(raw),
             "invalid_to_missing": invalid,
-            "structural_zero": rule_filled if field == "internship_duration_months" else 0,
+            "structural_zero": rule_filled if field in (MONTHS, STARS) else 0,
             "text_placeholder": rule_filled if field in CATEGORIES + [TEXT] else 0,
-            "numeric_imputed": imputed, "training_fill_value": fill_values.get(field) if imputed else None,
+            "numeric_imputed": imputed, "yontem": fill_values.loc[field, "yontem"] if field in fill_values.index else "",
+            "egitim_parametresi": fill_values.loc[field, "egitim_parametresi"] if field in fill_values.index else None,
             "missing_after": after,
         })
     return pd.DataFrame(rows)
@@ -95,13 +186,13 @@ def audit_rules(raw, normalized, prepared):
         ("zero_stints_missing_months", count.eq(0) & months.isna(),
          "Staj sayısı sıfır ve süre eksik.", "Süreyi sıfır yap, bildirilmedi göstergesini koru."),
         ("positive_stints_missing_months", count.gt(0) & months.isna(),
-         "Staj sayısı pozitif ve süre eksik.", "Staj yapan eğitim öğrencilerinin süre medyanını kullan."),
+         "Staj sayısı pozitif ve süre eksik.", "Staj sayısını eğitimdeki staj başına ay ile çarp."),
         ("zero_stints_positive_months", prepared["internship_conflict"].eq(1),
          "Staj sayısı sıfır ve kayıtlı süre pozitif.", "Kaynak süreyi koru, çelişki göstergesi ekle."),
         ("positive_stints_zero_months", count.gt(0) & months.eq(0),
          "Staj sayısı pozitif ve kayıtlı süre sıfır.", "Bir aydan kısa staj mümkün; kaydı koru."),
         ("github_both_missing", stars_missing & contributions_missing,
-         "Ortalama yıldız ve açık kaynak katkısı birlikte eksik.", "İki alanı eğitim medyanlarıyla doldur."),
+         "Ortalama yıldız ve açık kaynak katkısı birlikte eksik.", "Yıldız için repo katsayısı, katkı için repo grubunun ortalaması."),
         ("github_one_missing", stars_missing ^ contributions_missing,
          "İki GitHub alanından yalnızca biri eksik.", "Ortak eksiklik örüntüsünü kontrol et."),
         ("zero_repos_positive_stars", normalized["github_repo_count"].eq(0) & normalized["github_avg_stars"].gt(0),
@@ -151,7 +242,19 @@ def export_processed(train, test):
     training = prepare_normalized(normalized["training"])
     numeric = training.drop(columns=TARGET).select_dtypes("number").columns
     imputer = numeric_imputer().fit(training[numeric])
-    fill_values = pd.Series(imputer.statistics_, index=numeric)
+    fill_values = pd.DataFrame({"yontem": "Eğitim medyanı", "egitim_parametresi": imputer.statistics_}, index=numeric)
+    fill_values.loc[STARS] = ["Repo yoksa 0; varsa repo ağırlıklı ortalama", imputer.rates_[STARS]]
+    fill_values.loc[TOTAL] = ["Repo sayısı × repo başına yıldız", imputer.rates_[STARS]]
+    fill_values.loc[MONTHS] = ["Staj sayısı × staj başına ay", imputer.rates_[MONTHS]]
+    fill_values.loc[OPEN] = ["Repo grubu ortalaması; görülmeyen grupta eğitim ortalaması", np.nan]
+    # İzlenebilirlik tablosunda yeni sütunların nasıl üretildiğini belirt.
+    for role, field in ROLE_SKILLS.items():
+        fill_values.loc[role_column(role), "yontem"] = f"{role} için {field} − coding_score, diğer rollerde 0; eksik farkta eğitim medyanı"
+    for field in SENTIMENT_COLUMNS:
+        fill_values.loc[field] = ["Mentor yorumundan sabit ifade sözlüğüyle hesaplanır", np.nan]
+    for field in SCORE_INPUTS:
+        fill_values.loc[field] = ["Yardımcı Ridge: " + ", ".join(SCORE_INPUTS[field]), np.nan]
+    imputer.group_means_.to_csv(folder / "open_source_group_means.csv")
     cleaned, records, ledgers, rules = {}, [], [], []
     for name, raw in [("training", train), ("test", test)]:
         clean = training if name == "training" else prepare_normalized(normalized[name])

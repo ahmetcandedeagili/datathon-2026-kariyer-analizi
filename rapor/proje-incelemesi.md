@@ -1,48 +1,32 @@
-# Proje incelemesi · BTK Datathon 2026
+# Kariyer skoru tahmini · yöntem ve kanıt
 
-## Sonuç
+## Veriyi tanıma
 
-Ön işleme sonrasında aynı Ridge modelinin beş kat ortalama mutlak hatası 7,0605 puandan 7,0177 puana indi. Her katın doğrulama öğrencileri iki deneyde aynıdır. Yaklaşık 0,043 puanlık fark paket etkisidir; tek bir işlemin katkısı veya istatistiksel anlamlılık bu deneyle belirlenemez. Asıl iyileştirme, veri kalitesindeki değişimin ve hangi bilginin hangi aşamada kullanıldığının denetlenebilir hâle gelmesidir.
+Her satır bir öğrenci başvurusudur. Denetim, eğitim ve test satırlarının benzersiz kimliklerini ve beklenen sütunlarını kontrol eder. Başarı skoru yalnız eğitimde bulunur. Eğitimdeki dağılım, gözlem sayıları, eksikler, Pearson ve Spearman ilişkileri ilk hücrede incelenebilir. Örneğin proje kalite puanı ile hedef arasındaki Pearson korelasyonu 0,541'dir. [Betimsel analiz](../study/exploration.py)
 
-## Bulgular ve yapılan düzeltmeler
+## Benzerlik, temizlik ve dönüşüm
 
-| Alan | İncelemede görülen durum | Düzenleme ve kanıt |
-|---|---|---|
-| Kaynak ve şema | Yalnızca iki dosyanın sütunlarını karşılaştırmak, ikisinde de aynı alanın eksik olmasını kaçırıyordu. Anonim Kaggle bağlantısı 404 döndürüyordu. | Beklenen alanlar, kimlikler, kümeler arası örtüşme, etiket ve gönderim şablonu doğrulanıyor. README'de yarışma adresi ve üç CSV için içerik eşleşmesi denetlenmiş, belirli revizyona sabitlenmiş ikinci kaynak var. |
-| İstatistik ve görselleştirme | Dağılımlar görülebiliyordu; uç gözlemlerin veya değişkenler arası ilişkinin büyüklüğü açık değildi. | IQR, varyans, çarpıklık, Pearson ve Spearman katsayıları eklendi. Hedef ile proje kalitesi için r=0,541, sıra korelasyonu 0,564 (n=10.000). Altıgen yoğunluk grafiği üst üste binen gözlemleri sayıyla gösteriyor. |
-| Benzerlik | İki uzaklık matrisi vardı; ölçü seçiminin öğrenci eşleşmesini nasıl etkilediği açıklanmıyordu. | Sabit 12 profilde Öklid ve Manhattan 7 öğrencide aynı en yakın komşuyu seçti. Teknik Öklid ile mentor metninin TF–IDF kosinüs benzerliği 3 öğrencide örtüştü. Bu örneklemden tüm öğrenciler hakkında oran çıkarılmaz. |
-| Ön işleme | Eksiklerin sıfırlanması raporlanıyordu, ancak hangi değerin hangi yöntemle doldurulduğu izlenemiyordu. | Alan bazında denklik, staj ve GitHub kuralları, önce/sonra boyut, tekrar ve IQR sayımları kaydediliyor. Aynı öğrenci birden çok kurala uyabileceğinden kural sayıları toplanmaz. |
-| Rastgele doğrulama | Aynı tohum kullanılmıştı; katlar her çağrıda yeniden kuruluyordu. | Aynı kat listesi iki Ridge deneyine doğrudan veriliyor. Kimlik ve hedef girdilerden çıkarılıyor. Kategori, kelime sözlüğü, medyan ve ölçek sadece ilgili eğitim katından öğreniliyor. Dört hata ölçütüyle birlikte kat büyüklükleri ve süreler de raporlanıyor. |
-| Zamansal kontrol | En son yıl değerlendirmesi, bütün yılların sonuçlarına göre seçilen yaklaşımla yapılıyordu. Son yıl etiketleri böylece model seçimini etkileyebiliyordu. | Dört yaklaşım önceden sabitlendi. Her biri yalnız geçmiş yıllarla eğitilip aynı son yıl grubunda sınanıyor. Tüm yılların kat dışı hatasıyla yapılan yarışma modeli seçimi ayrı tutuluyor. |
-| Anlatılabilirlik ve teslim | Spyder akışı yalnız yereldeydi; sunuma hazır dosya ve veri olmadan çalışabilen regresyon testleri yoktu. | Türkçe açıklamalar, hücre tekrarına dayanıklı değişken sözlükleri, otomatik testler, toplu sonuçlar ve çevrimdışı PDF sunumu eklendi. Ekip README'deki komutlarla sunumu veriden yeniden üretebilir. |
+Aynı 12 öğrencinin kodlama, SQL ve problem çözme z-puanlarında Öklid ve Manhattan uzaklığı, mentor yorumlarında kosinüs benzerliği hesaplanır. Kaynak kayıtlar korunur. Staj ve GitHub oranları, repo grupları, HR ve LinkedIn için yardımcı Ridge modelleri yalnız eğitim bölümünden öğrenilir. Yedi alanın eksik gözlemleri ve staj sayısı ile süre arasındaki tutarsızlıklar Variable Explorer'da öğrenci üzerinden incelenebilir. [Hücre bazlı yöntemler](../README.md) · [Alan ve kalite denetimleri](../results/03_preprocessing/field_quality.csv)
 
-## Veri kalitesi · önce ve sonra
+## Duygu ve terimlere ilişkin varsayımlar
 
-| Ölçü | Eğitim | Test |
-|---|---:|---:|
-| Öğrenci sayısı | 10.000 → 10.000 | 10.000 → 10.000 |
-| Öznitelik sayısı, kimlik ve hedef hariç, one-hot/TF–IDF öncesi | 45 → 54 | 45 → 54 |
-| Yinelenen profiller, aynı özgün alanlar üzerinden | 0 → 0 | 0 → 0 |
-| Eksik hücre | 6.242 → 0 | 6.141 → 0 |
-| Staj sayısı sıfırken boş süreye atanan sıfır | 1.361 | 1.319 |
-| Medyanla doldurulan sayısal hücre | 4.881 | 4.822 |
-| Staj sayısı sıfır ve süre pozitif olduğu için işaretlenen kayıt | 1.429 | 1.412 |
-| Seçilen yedi alanda eğitim IQR eşiklerini aşan hücre | 1.217 → 1.217 | 1.261 → 1.261 |
-| Sıkıştırmasız CSV, aynı serileştirme ayarlarıyla bayt | 5.693.595 → 6.364.595 | 5.625.749 → 6.296.644 |
+Tüm etiketli öğrencilerde duygu puanı ile hedefin ilişkisi **r = 0,398** bulundu. İşlenmiş sayısal girdiler arasındaki mutlak korelasyon sıralamasında proje kalitesinden sonra ikinci sıradadır. “Ancak” 5.831 yorumda geçti. TF–IDF ağırlığı ile hedef arasındaki **r = −0,243**, yalnız görülüp görülmemesine göre **r = −0,241**. Seçilen 100 terim arasında ağırlığa göre en negatif ilişkiyi verdi. Potansiyel ifade sayısında **r = +0,016** bulundu. Bu sözlüğün potansiyel sayımı, öğrencilerin skorlarını doğrusal olarak çok az ayırıyor. Bunlar eğitim verisinin betimsel ilişkileridir. [Sayısal alanlar](../results/06_mentor_analysis/numeric_correlations.csv) · [Terimler](../results/06_mentor_analysis/term_correlations.csv)
 
-Yeni dokuz özellik iki alan kuralı ve yedi eksiklik göstergesinden geliyor. Eğitimde staj sayısı pozitif, süresi eksik 296 kayıt için uygun gruptaki eğitim medyanı 8 ay. IQR işareti otomatik veri hatası sayılmadı. Örneğin yıldız ortalaması dolu 9.090 eğitim öğrencisinden 450'si Tukey eşiklerinin dışında. Buradaki sayı ölçümün alışılmadık olduğunu gösterir; geçersizliğini kanıtlamaz.
+## Aynı doğrulama öğrencilerinde sonuç
 
-## Zaman kontrolünün sonucu
+Ana karşılaştırmada karıştırılmış 5 kat, sabit tohum 42 ve Ridge α=5 kullanıldı. Eğitim ve doğrulama katları bütün deneylerde ortaktır. MSE kare puan, RMSE ve MAE puan cinsindendir.
 
-2019–2025 döneminin 9.003 öğrencisiyle eğitilen dört yaklaşımın tamamı 2026 yılındaki aynı 997 öğrencide değerlendirildi. MAE ortalama tahmininde 15,123, yalnız metinde 11,685, yalnız tabloda 9,373 ve birleşik modelde 8,851 puan oldu. Birleşik modelin son yıldaki hatası rastgele kat doğrulamasındaki 7,018 puanın üzerinde. Bu fark zaman sıralı değerlendirmenin neden ayrı raporlandığını gösteriyor. [Zaman kontrolü tablosu](sonuclar/temporal_holdout_metrics.csv)
+| Ön işlenmiş tabloda mentor ve rol özellikleri | Ortalama MSE |
+|---|---:|
+| Önceki sözcük TF–IDF yaklaşımı | 86,357 |
+| Türkçe ön işleme ve seçilmiş 100 terim | 87,355 |
+| 100 terim + duygu | 86,822 |
+| 100 terim + rol | 86,709 |
+| **100 terim + duygu + rol** | **86,202** |
+| Önceki sözcük TF–IDF yaklaşımı + duygu + rol | 85,575 |
 
-## Ödev metnine göre teslim durumu
+100 terimlik yöntemde duygu ve rol özellikleri birlikte ortalama MSE'yi 1,154 azalttı. Önceki sözcük yaklaşımı ile birlikte kullanılan duygu ve rol özellikleri de ek karşılaştırmaya alındı. Sayı ve yöntem tercihlerinin tahmin için sonuçları, tablo üzerinden tartışılabilir. Ana deneyde ön işlenmiş tam modelin hem MSE'si hem de MAE'si asgari kodlama kolundan düşüktür. İki ana kolun toplam farkı tek bir özelliğe atfedilemez. [Aynı katlarda özellik deneyi](../results/06_mentor_analysis/ablation_folds.csv) · [Ana deney](../results/04_experimental_comparison/mean_metrics.csv)
 
-- **§§1–4:** Problem sürekli skor tahmini, ana algoritma Ridge. Sınıfın tamamında veri ve algoritma benzersizliğini ders sorumlusu teyit eder.
-- **§§5–6:** Betimsel analiz, canlı grafikler, üç yakınlık ölçüsü, temizleme, dönüşüm ve aynı protokolle iki deney çalışıyor. Metin için seyrek özellik çıkarımı, nadir terim filtresi ve kimlik dışlama kullanıldı. Sürekli hedefi yalnız hata incelemesinde aralıklara ayırıyoruz. Ayrı bir veri kaynağıyla birleştirme, PCA veya yumuşatma uygulanmadı; duyuru her yöntemin kullanılmasını istemiyor.
-- **§§7–10:** Dört regresyon metriği, veri kalitesi karşılaştırması, öncesi–sonrası grafikler, metin/tablo ayrımı, son yıl ve alt grup analizleri üretildi. Sonuçların kapsamı yarışmanın gözlemsel skorudur. Test etiketleri verilmediği için test hatası bilinmiyor.
-- **§§11–15:** Çevrimdışı sunum, kaynakça, kod, ortam, README ve toplu sonuçlar hazır. Orijinal CSV'ler `data/raw/`, işlenmiş eğitim/test dosyaları `results/03_preprocessing/` altında yerelde bulunur. Resmî teslimde bu dosyaları da ekleyin. Her iki öğrencinin gerçek katkısı kendi beyanlarıyla tamamlanmalı; sınıf içi anlatım ve bireysel soru-cevap ekibe aittir.
+## Yorumlama ve teslim
 
-## Yeniden kontrol
-
-`python -m unittest discover -s tests -v` şema/kimlik, eğitimden öğrenilen doldurma, kat dışı tahmin sırası ve Spyder hücresinin tekrar çalıştırılması kontrollerini yürütür. `python run_study.py` ve `python run_sensitivity.py` gerçek veri analizlerini, `python -m sunum.uret` sınıf sunumunu üretir. [Sonuç tabloları](sonuclar/) · [Sunum](../sunum/kariyer-analizi.pdf) · [Çalıştırma ve yöntem rehberi](../README.md)
+“Yüksek” veya “ancak” belirli bir öğrencinin gerçek skorunu belirlemez. Sabit sözlük bağlamın bir kısmını kaçırabilir. `mentor_duygu_tablosu` içinde yorumu ve sayımları açarak etkisini öğrenci üzerinde inceleyebilirsiniz. Test skorları gizli olduğundan doğrulama hatası raporlanır. Ek deney, hedef rollere, skor aralıklarına ve staj çelişki durumuna göre kat dışı hatayı ve her grubun büyüklüğünü verir. Görev paylaşımı ve sınıfta sorulara verilecek yanıtlar ekip üyelerinin kendi katkılarıyla tamamlanır. [Alt grup hataları](../results/05_additional_experiments/subgroup_errors.csv) · [Sunum planı](sunum-sayfa-plani.md)

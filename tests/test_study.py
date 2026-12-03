@@ -45,9 +45,44 @@ class StudyTests(unittest.TestCase):
         self.assertEqual(clean.loc[0, "internship_duration_months"], 0)
         fields = ["internship_count", "internship_duration_months"]
         imputer = numeric_imputer().fit(clean[fields])
-        # Testin tek gözlenen süresi 100 ay olsa da boşluğa eğitim medyanı olan 4 yazılmalı.
+        # Testin tek gözlenen süresi 100 ay olsa da boşluğa eğitim oranı olan 8/3 yazılmalı.
         future = pd.DataFrame([[1, 100], [1, np.nan]], columns=fields)
-        self.assertEqual(imputer.transform(future)[1, 1], 4)
+        self.assertAlmostEqual(imputer.transform(future)[1, 1], 8 / 3)
+
+    def test_repo_units_group_estimate_and_bounded_scores(self):
+        # 1 repo × 2 yıldız ve 3 repo × 6 yıldız: 20 / 4 = repo başına 5 yıldız.
+        train = profiles(4)
+        train["github_repo_count"] = [1, 3, 0, 0]
+        train["github_avg_stars"] = [2, 6, 99, np.nan]
+        train["open_source_contribution_count"] = [2, 4, 7, np.nan]
+        train["hr_interview_score"] = [20, 40, 60, 80]
+        train["linkedin_profile_score"] = [10, 30, 50, 70]
+        def numeric(frame):
+            return prepare(frame).drop(columns=TARGET).select_dtypes("number")
+        fit = numeric(train)
+        imputer = numeric_imputer().fit(fit)
+        test = train.copy()
+        test["github_repo_count"] = [0, 1, 2, 3]
+        test["github_avg_stars"] = [np.nan, np.nan, np.nan, 11]
+        for field in ["open_source_contribution_count", "hr_interview_score", "linkedin_profile_score"]:
+            test[field] = np.nan
+        filled = pd.DataFrame(imputer.transform(numeric(test)), columns=imputer.get_feature_names_out())
+        np.testing.assert_allclose(filled.github_avg_stars, [0, 5, 5, 11])
+        np.testing.assert_allclose(filled.github_total_stars_estimate, [0, 5, 10, 33])
+        np.testing.assert_allclose(filled.open_source_contribution_count, [7, 3, 3, 3])
+        np.testing.assert_allclose(filled.hr_interview_score, 50)
+        np.testing.assert_allclose(filled.linkedin_profile_score, 40)
+
+    def test_role_and_sentiment_features_follow_their_raw_columns(self):
+        raw = profiles(4)
+        raw["target_role"] = ["Backend Developer", "Data Analyst", "DevOps Engineer", "other"]
+        raw["backend_score"] = [82, 70, 90, 99]
+        raw["coding_score"] = 70
+        raw[TEXT] = ["güçlü", "ancak", "", "potansiyeli büyük"]
+        processed = predictors(raw, True)
+        self.assertEqual(processed.role_gap_backend_developer.tolist(), [12, 0, 0, 0])
+        self.assertGreater(processed.sentiment_score.iloc[0], processed.sentiment_score.iloc[1])
+        self.assertFalse({"role_gap_backend_developer", "sentiment_score"} & set(predictors(raw, False)))
 
     def test_folds_and_out_of_fold_alignment(self):
         frame = profiles().set_axis(range(20, 35))
